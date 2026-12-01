@@ -3961,6 +3961,7 @@
                 payments = await paymentsRes.json();
 
                 await loadCrmUsersList();
+                await reloadTests();
 
                 const trashData = await trashRes.json();
 
@@ -6590,35 +6591,57 @@
             return arr;
         }
 
-        // Testlar ro'yxatini localStorage'dan yuklash. Agar hali hech narsa
-        // saqlanmagan bo'lsa, standart "Kompyuter Savodxonligi" testi bilan boshlanadi.
-        function loadTests() {
+        // Testlar serverda saqlanadi (/api/quiz-tests/). Eski brauzer localStorage'idagi
+        // testlar birinchi yuklashda serverga ko'chiriladi va localStorage'dan olib tashlanadi.
+        let testsList = [];
+
+        function testToApiPayload(t) {
+            return {
+                name: t.name,
+                type: t.type || "",
+                settings: t.settings,
+                questions: t.questions,
+                studentIds: t.studentIds || []
+            };
+        }
+
+        async function migrateLocalTests() {
+            let local = [];
             try {
                 const raw = localStorage.getItem(TESTS_STORAGE_KEY);
-                if (raw) {
-                    const parsed = JSON.parse(raw);
-                    if (Array.isArray(parsed) && parsed.length) return parsed;
-                }
+                const parsed = raw ? JSON.parse(raw) : [];
+                if (Array.isArray(parsed)) local = parsed;
+            } catch (e) {
+                console.error("Lokal testlarni o'qishda xatolik:", e);
+            }
+            if (!local.length) return [];
+
+            const created = [];
+            for (const t of local) {
+                const res = await fetch(`${API_URL}/quiz-tests/`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(testToApiPayload(t))
+                });
+                if (res.ok) created.push(await res.json());
+            }
+            if (created.length === local.length) localStorage.removeItem(TESTS_STORAGE_KEY);
+            return created;
+        }
+
+        async function reloadTests() {
+            try {
+                const res = await fetch(`${API_URL}/quiz-tests/`);
+                if (!res.ok) throw new Error("HTTP " + res.status);
+                let list = await res.json();
+                if (!list.length) list = await migrateLocalTests();
+                testsList = list;
             } catch (e) {
                 console.error("Testlarni yuklashda xatolik:", e);
-            }
-            return [{
-                id: "default-1",
-                name: "Kompyuter Savodxonligi",
-                settings: { timePerQuestion: 30, maxWrong: 3, passScore: 17 },
-                questions: DEFAULT_TEST_QUESTIONS
-            }];
-        }
-
-        function saveTests() {
-            try {
-                localStorage.setItem(TESTS_STORAGE_KEY, JSON.stringify(testsList));
-            } catch (e) {
-                console.error("Testlarni saqlashda xatolik:", e);
+                toast("Testlarni yuklashda xatolik", "error");
             }
         }
 
-        let testsList = loadTests();
         let activeTest = null;
         let testSearch = "";
 
@@ -6921,13 +6944,14 @@
             document.body.appendChild(menu);
         }
 
-        // Testni ro'yxatdan va localStorage'dan o'chirish
+        // Testni serverdan o'chirish
         async function deleteTest(id) {
             const test = testsList.find(t => t.id === id);
             if (!test) return;
             if (!(await showConfirm(`"${test.name}" testini o'chirmoqchimisiz?`))) return;
+            const res = await fetch(`${API_URL}/quiz-tests/${id}/`, { method: "DELETE" });
+            if (!res.ok) { toast("Testni o'chirishda xatolik", "error"); return; }
             testsList = testsList.filter(t => t.id !== id);
-            saveTests();
             renderTestsGrid();
         }
 
@@ -7337,7 +7361,7 @@
             openModal("test-modal");
         }
 
-        function saveNewTest() {
+        async function saveNewTest() {
             const name = document.getElementById("newTestName").value.trim();
             const timeSec = parseInt(document.getElementById("newTestTime").value) || 30;
             const maxWrong = parseInt(document.getElementById("newTestMaxWrong").value) || 3;
@@ -7371,21 +7395,22 @@
 
             if (isNaN(passScore) || passScore < 0) passScore = Math.ceil(questions.length * 0.6);
 
+            const settings = { timePerQuestion: timeSec, maxWrong, passScore };
+
             if (editingTestId) {
                 const idx = testsList.findIndex(t => t.id === editingTestId);
                 if (idx === -1) {
                     toast("Tahrirlanayotgan test topilmadi", "error");
                     return;
                 }
-                testsList[idx] = {
-                    id: editingTestId,
-                    name,
-                    type,
-                    settings: { timePerQuestion: timeSec, maxWrong, passScore },
-                    questions,
-                    studentIds: testsList[idx].studentIds || []
-                };
-                saveTests();
+                const payload = testToApiPayload({ name, type, settings, questions, studentIds: testsList[idx].studentIds || [] });
+                const res = await fetch(`${API_URL}/quiz-tests/${editingTestId}/`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) { toast("Testni saqlashda xatolik", "error"); return; }
+                testsList[idx] = await res.json();
                 closeModal("test-modal");
                 toast("Test muvaffaqiyatli tahrirlandi");
                 editingTestId = null;
@@ -7393,14 +7418,14 @@
                 return;
             }
 
-            testsList.push({
-                id: "test-" + Date.now(),
-                name,
-                type,
-                settings: { timePerQuestion: timeSec, maxWrong, passScore },
-                questions
+            const payload = testToApiPayload({ name, type, settings, questions, studentIds: [] });
+            const res = await fetch(`${API_URL}/quiz-tests/`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
             });
-            saveTests();
+            if (!res.ok) { toast("Testni saqlashda xatolik", "error"); return; }
+            testsList.push(await res.json());
             closeModal("test-modal");
             toast("Test muvaffaqiyatli qo'shildi");
             renderTestsGrid();
