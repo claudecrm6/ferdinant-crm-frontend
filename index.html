@@ -7136,11 +7136,11 @@
             const paid = d ? Number(d.paid_amount) || 0 : Number(st.paid_amount) || 0;
             const debt = d ? Number(d.debt_amount) || 0 : Number(st.debt_amount) || 0;
             const code = (access && access.code) || "";
-            const payRelated = ["debt_remaining", "second_payment_required", "second_payment_incomplete", "payment_records_mismatch"].includes(code);
+            const payRelated = ["no_payment", "oraliq_payment_required", "yakuniy_payment_required"].includes(code);
             const titles = {
-                second_payment_required: "Ikkinchi to'lov kerak",
-                second_payment_incomplete: "Ikkinchi to'lov to'liq emas",
-                payment_records_mismatch: "To'lov ma'lumotlari mos emas"
+                no_payment: "To'lov qilinmagan",
+                oraliq_payment_required: "Oraliq to'lov kerak",
+                yakuniy_payment_required: "Yakuniy to'lov kerak"
             };
             document.getElementById("ts-pay-title").textContent = payRelated ? (titles[code] || "To'lov qilinmagan") : "Testga kirish mumkin emas";
             document.getElementById("ts-pay-name").textContent = st.name;
@@ -7150,7 +7150,7 @@
                 <div><span style="color:var(--text2)">Qolgan qarz:</span> <span style="color:${debt > 0 ? "var(--red)" : "var(--green)"};font-weight:700">${fmtFull(debt)} so'm</span></div>` : "";
             document.getElementById("ts-pay-info").style.display = payRelated ? "block" : "none";
             const payBtn = document.getElementById("ts-pay-btn");
-            if (payBtn) payBtn.style.display = (payRelated && code !== "payment_records_mismatch") ? "" : "none";
+            if (payBtn) payBtn.style.display = payRelated ? "" : "none";
             openModal("ts-pay-modal");
         }
 
