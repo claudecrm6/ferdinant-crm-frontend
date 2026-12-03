@@ -855,6 +855,7 @@
             max-width: 440px;
             max-height: 88vh;
             max-height: 88dvh;
+            overflow-x: hidden;
             overflow-y: auto;
             animation: modalIn .22s ease;
         }
@@ -908,8 +909,18 @@
         }
 
         .form-group input,
-        .form-group select {
-            width: 100%
+        .form-group select,
+        .form-group textarea {
+            display: block;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            box-sizing: border-box;
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            font-family: var(--font);
         }
 
         .alert-modal-icon {
@@ -1388,6 +1399,7 @@
                 padding: 20px 18px calc(20px + env(safe-area-inset-bottom, 0));
                 max-height: 85vh;
                 max-height: 85dvh;
+                overflow-x: hidden;
                 overflow-y: auto;
                 margin: auto;
                 animation: modalIn .22s ease;
