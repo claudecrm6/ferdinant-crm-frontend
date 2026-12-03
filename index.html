@@ -3415,6 +3415,10 @@
                 <label>Qarzdorlik eslatmasi uchun Telegram ID</label>
                 <input id="m-coursetg" placeholder="t.me havola yoki -100...">
             </div>
+            <div class="form-group">
+                <label>To'lov cheklari uchun Telegram ID</label>
+                <input id="m-coursetg-pay" placeholder="t.me havola yoki -100...">
+            </div>
             <div class="modal-actions">
                 <button class="btn btn-ghost" onclick="closeModal('course-modal')">Bekor</button>
                 <button class="btn btn-primary" onclick="saveCourse()"><i class="fas fa-save"></i> Saqlash</button>
@@ -4909,6 +4913,7 @@
             setMoneyVal("m-courseprice", c?.price || 500000);
             document.getElementById("m-coursepercent").value = c && c.teacher_percent != null ? c.teacher_percent : "";
             document.getElementById("m-coursetg").value = telegramTargetToInput(c?.telegram_chat_id, c?.telegram_thread_id);
+            document.getElementById("m-coursetg-pay").value = telegramTargetToInput(c?.telegram_payment_chat_id, c?.telegram_payment_thread_id);
             populateUserSelect("m-courseuser", c?.user ?? null);
             openModal("course-modal");
         }
@@ -4933,7 +4938,8 @@
             }
 
             const tg = parseTelegramTarget(document.getElementById("m-coursetg").value);
-            if (tg.error) {
+            const pay = parseTelegramTarget(document.getElementById("m-coursetg-pay").value);
+            if (tg.error || pay.error) {
                 return toast("Telegram ID noto'g'ri. Havola yoki raqam kiriting.", "error");
             }
 
@@ -4943,7 +4949,9 @@
                 teacher_percent: Math.round(pctNum * 100) / 100,
                 user: ownerId,
                 telegram_chat_id: tg.chat,
-                telegram_thread_id: tg.chat ? tg.thread : null
+                telegram_thread_id: tg.chat ? tg.thread : null,
+                telegram_payment_chat_id: pay.chat,
+                telegram_payment_thread_id: pay.chat ? pay.thread : null
             };
 
             const headers = {
