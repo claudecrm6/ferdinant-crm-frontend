@@ -3539,9 +3539,28 @@
                     <div style="font-weight:400;font-size:0.82rem;color:var(--text2);margin-top:4px">
                     </div>
                 </button>
+                <button class="btn btn-ghost" style="justify-content:flex-start;text-align:left;padding:14px 16px"
+                    onclick="openCustomDebtMessage()">
+                    <i class="fas fa-pen"></i>&nbsp; <b>Qo'lda xabar yozish</b>
+                </button>
             </div>
             <div class="modal-actions">
                 <button class="btn btn-ghost" onclick="closeModal('telegram-warn-modal')">Bekor</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Qo'lda yozilgan xabar (faqat qarzdorlar eslatmasi uchun) -->
+    <div class="modal-backdrop" id="custom-debt-msg-modal">
+        <div class="modal-box">
+            <div class="modal-title"><i class="fab fa-telegram"></i> Qo'lda xabar yozish</div>
+            <div class="form-group">
+                <label>Xabar matni</label>
+                <textarea id="custom-debt-msg" rows="8" maxlength="3500" placeholder="Xabaringizni yozing..."></textarea>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-ghost" onclick="closeModal('custom-debt-msg-modal')">Bekor</button>
+                <button class="btn btn-primary" onclick="sendCustomDebtMessage()"><i class="fas fa-paper-plane"></i> Yuborish</button>
             </div>
         </div>
     </div>
@@ -5718,6 +5737,45 @@
         // tur tanlangandan so'ng chaqiriladi. Backend darhol Telegram guruhiga
         // (umumiy chat) xabar yuboradi — bu avtomatik oylik eslatmadan
         // mustaqil, admin xohlagan vaqtda bosishi mumkin.
+        function openCustomDebtMessage() {
+            closeModal('telegram-warn-modal');
+            document.getElementById('custom-debt-msg').value = '';
+            openModal('custom-debt-msg-modal');
+        }
+
+        let customDebtSending = false;
+        async function sendCustomDebtMessage() {
+            if (customDebtSending) return;
+            const text = document.getElementById('custom-debt-msg').value.trim();
+            if (!text) return toast("Xabar matnini kiriting", "error");
+
+            const confirmed = await showConfirm(
+                "Qarzdorlar eslatmasi guruhiga shu xabar yuborilsinmi?",
+                { title: "Xabar yuborish", okText: "Yuborish", okClass: "btn-primary" }
+            );
+            if (!confirmed) return;
+
+            customDebtSending = true;
+            try {
+                const res = await fetch(`${API_URL}/telegram/send-custom-debt-message/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok) {
+                    closeModal('custom-debt-msg-modal');
+                    toast("✅ Xabar yuborildi");
+                } else {
+                    toast(data.error || "Yuborishda xato yuz berdi", "error");
+                }
+            } catch (err) {
+                toast("Tarmoq xatosi — qayta urinib ko'ring", "error");
+            } finally {
+                customDebtSending = false;
+            }
+        }
+
         let telegramWarnSending = false;
         async function sendTelegramDebtWarning(mode) {
             if (telegramWarnSending) return;
