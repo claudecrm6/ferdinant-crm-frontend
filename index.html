@@ -853,6 +853,9 @@
             padding: 24px;
             width: 92%;
             max-width: 440px;
+            max-height: 88vh;
+            max-height: 88dvh;
+            overflow-y: auto;
             animation: modalIn .22s ease;
         }
 
@@ -3375,17 +3378,8 @@
                 <input type="number" id="m-gmax" min="1" placeholder="17">
             </div>
             <div class="form-group">
-                <label>Telegram guruh havolasi yoki ID (ixtiyoriy)</label>
-                <input id="m-gtg" placeholder="https://t.me/c/4375592106/1 yoki -1004375592106">
-                <small style="opacity:.7">Bo'sh qoldirsangiz, qarzdorlik xabarlari umumiy guruhga boradi. Havoladagi oxirgi raqam qarzdorlik mavzusi sifatida olinadi.</small>
-            </div>
-            <div class="form-group">
-                <label>Qarzdorlik mavzusi ID (ixtiyoriy)</label>
-                <input type="number" id="m-gtg-debt" min="1" placeholder="masalan: 1">
-            </div>
-            <div class="form-group">
-                <label>To'lov cheklari mavzusi ID (ixtiyoriy)</label>
-                <input type="number" id="m-gtg-pay" min="1" placeholder="bo'sh = umumiy to'lovlar mavzusi">
+                <label>Qarzdorlik eslatmasi uchun Telegram ID</label>
+                <input id="m-gtg" placeholder="t.me havola yoki -100...">
             </div>
             <div class="modal-actions">
                 <button class="btn btn-ghost" onclick="closeModal('group-modal')">Bekor</button>
@@ -5045,6 +5039,13 @@
             return { error: true };
         }
 
+        // Saqlangan chat/mavzuni forma uchun havola ko'rinishiga keltiradi
+        function telegramTargetToInput(chat, thread) {
+            if (!chat) return "";
+            if (thread) return `https://t.me/c/${chat.replace(/^-100/, "")}/${thread}`;
+            return chat;
+        }
+
         function openGroupModal(id = null) {
             editGroupId = id;
             const g = id ? groups.find(gr => gr.id === id) : null;
@@ -5055,9 +5056,7 @@
             populateCourseSelect(g?.course_type || "");
             document.getElementById("m-gteacher").value = g?.teacher || "";
             document.getElementById("m-gmax").value = g?.max_students || 17;
-            document.getElementById("m-gtg").value = g?.telegram_chat_id || "";
-            document.getElementById("m-gtg-debt").value = g?.telegram_thread_id ?? "";
-            document.getElementById("m-gtg-pay").value = g?.telegram_payment_thread_id ?? "";
+            document.getElementById("m-gtg").value = telegramTargetToInput(g?.telegram_chat_id, g?.telegram_thread_id);
             if (g) {
     setMoneyVal("m-gprice", g.price || 500000);
 } else {
@@ -5087,18 +5086,12 @@
 
             const tg = parseTelegramTarget(document.getElementById("m-gtg").value);
             if (tg.error) {
-                return toast("Telegram guruh ID noto'g'ri. Havola yoki raqam kiriting.", "error");
+                return toast("Telegram ID noto'g'ri. Havola yoki raqam kiriting.", "error");
             }
-            const debtInput = parseInt(document.getElementById("m-gtg-debt").value, 10);
-            const payInput = parseInt(document.getElementById("m-gtg-pay").value, 10);
-            // Havoladagi mavzu qarzdorlik mavzusi sifatida olinadi (maydon bo'sh bo'lsa)
-            const debtThread = Number.isFinite(debtInput) ? debtInput : (tg.thread ?? null);
-            const payThread = Number.isFinite(payInput) ? payInput : null;
 
             const data = {
                 telegram_chat_id: tg.chat,
-                telegram_thread_id: tg.chat ? debtThread : null,
-                telegram_payment_thread_id: tg.chat ? payThread : null,
+                telegram_thread_id: tg.chat ? tg.thread : null,
                 name,
                 time: document.getElementById("m-gtime").value,
                 days: document.getElementById("m-gdays").value,
