@@ -3389,14 +3389,6 @@
                 <label>Maksimum o'quvchi soni</label>
                 <input type="number" id="m-gmax" min="1" placeholder="17">
             </div>
-            <div class="form-group">
-                <label>Qarzdorlik eslatmasi uchun Telegram ID</label>
-                <input id="m-gtg" placeholder="t.me havola yoki -100...">
-            </div>
-            <div class="form-group">
-                <label>To'lov cheklari uchun Telegram ID</label>
-                <input id="m-gtg-pay" placeholder="bo'sh = umumiy">
-            </div>
             <div class="modal-actions">
                 <button class="btn btn-ghost" onclick="closeModal('group-modal')">Bekor</button>
                 <button class="btn btn-primary" onclick="saveGroup()"><i class="fas fa-save"></i> Saqlash</button>
@@ -3418,6 +3410,10 @@
             <div class="form-group"><label>O'qituvchi ulushi (%)</label><input id="m-coursepercent" type="number"
                     min="0" max="100" step="0.01" inputmode="decimal" placeholder="0 – 100">
                 <small style="color:var(--text3);font-size:11.5px">Oylik = kurs tushumi × foiz / 100. 0 dan 100 gacha.</small>
+            </div>
+            <div class="form-group">
+                <label>Qarzdorlik eslatmasi uchun Telegram ID</label>
+                <input id="m-coursetg" placeholder="t.me havola yoki -100...">
             </div>
             <div class="modal-actions">
                 <button class="btn btn-ghost" onclick="closeModal('course-modal')">Bekor</button>
@@ -4912,6 +4908,7 @@
             document.getElementById("m-coursename").value = c?.name || "";
             setMoneyVal("m-courseprice", c?.price || 500000);
             document.getElementById("m-coursepercent").value = c && c.teacher_percent != null ? c.teacher_percent : "";
+            document.getElementById("m-coursetg").value = telegramTargetToInput(c?.telegram_chat_id, c?.telegram_thread_id);
             populateUserSelect("m-courseuser", c?.user ?? null);
             openModal("course-modal");
         }
@@ -4935,11 +4932,18 @@
                 return toast("O'qituvchi foizi 0 dan 100 gacha bo'lishi kerak!", "error");
             }
 
+            const tg = parseTelegramTarget(document.getElementById("m-coursetg").value);
+            if (tg.error) {
+                return toast("Telegram ID noto'g'ri. Havola yoki raqam kiriting.", "error");
+            }
+
             const data = {
                 name,
                 price: getMoneyVal("m-courseprice"),
                 teacher_percent: Math.round(pctNum * 100) / 100,
-                user: ownerId
+                user: ownerId,
+                telegram_chat_id: tg.chat,
+                telegram_thread_id: tg.chat ? tg.thread : null
             };
 
             const headers = {
@@ -5091,8 +5095,6 @@
             populateCourseSelect(g?.course_type || "");
             document.getElementById("m-gteacher").value = g?.teacher || "";
             document.getElementById("m-gmax").value = g?.max_students || 17;
-            document.getElementById("m-gtg").value = telegramTargetToInput(g?.telegram_chat_id, g?.telegram_thread_id);
-            document.getElementById("m-gtg-pay").value = telegramTargetToInput(g?.telegram_payment_chat_id, g?.telegram_payment_thread_id);
             if (g) {
     setMoneyVal("m-gprice", g.price || 500000);
 } else {
@@ -5120,17 +5122,7 @@
 
             const ownerId = parseInt(document.getElementById("m-guser").value) || null;
 
-            const tg = parseTelegramTarget(document.getElementById("m-gtg").value);
-            const pay = parseTelegramTarget(document.getElementById("m-gtg-pay").value);
-            if (tg.error || pay.error) {
-                return toast("Telegram ID noto'g'ri. Havola yoki raqam kiriting.", "error");
-            }
-
             const data = {
-                telegram_chat_id: tg.chat,
-                telegram_thread_id: tg.chat ? tg.thread : null,
-                telegram_payment_chat_id: pay.chat,
-                telegram_payment_thread_id: pay.chat ? pay.thread : null,
                 name,
                 time: document.getElementById("m-gtime").value,
                 days: document.getElementById("m-gdays").value,
