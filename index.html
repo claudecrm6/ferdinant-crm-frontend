@@ -3602,6 +3602,12 @@
                     <option value="yakuniy">Yakuniy</option>
                 </select>
             </div>
+            <div class="form-group"><label>To'lov qoidasi</label>
+                <select id="newTestPayRule">
+                    <option value="stage">Bosqich bo'yicha (oraliq/yakuniy to'lov)</option>
+                    <option value="count">Soni bo'yicha (oraliq: 1 ta, yakuniy: 2 ta)</option>
+                </select>
+            </div>
             <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
                 <div class="form-group"><label>Vaqt (soniya)</label><input id="newTestTime" type="number" min="1" value="30"></div>
                 <div class="form-group"><label>Maks. xato</label><input id="newTestMaxWrong" type="number" min="0" value="3"></div>
@@ -6716,7 +6722,8 @@
                 type: t.type || "",
                 settings: t.settings,
                 questions: t.questions,
-                studentIds: t.studentIds || []
+                studentIds: t.studentIds || [],
+                paymentRule: t.paymentRule || "stage"
             };
         }
 
@@ -7226,7 +7233,7 @@
                 const r = await fetch(`${API_URL}/tests/check-access/`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ student_id: studentId, test_type: (activeTest && activeTest.type) || "" })
+                    body: JSON.stringify({ student_id: studentId, test_id: activeTest ? activeTest.id : null, test_type: (activeTest && activeTest.type) || "" })
                 });
                 const data = await r.json().catch(() => ({}));
                 if (r.ok && data.allowed && data.access_token) return data;
@@ -7446,6 +7453,7 @@
             document.getElementById("testModalSaveBtn").innerHTML = `<i class="fas fa-save"></i> Saqlash`;
             document.getElementById("newTestName").value = "";
             document.getElementById("newTestType").value = "";
+            document.getElementById("newTestPayRule").value = "stage";
             document.getElementById("newTestTime").value = 30;
             document.getElementById("newTestMaxWrong").value = 3;
             document.getElementById("newTestPassScore").value = "";
@@ -7463,6 +7471,7 @@
             document.getElementById("testModalSaveBtn").innerHTML = `<i class="fas fa-save"></i> Saqlash (tahrirlash)`;
             document.getElementById("newTestName").value = test.name;
             document.getElementById("newTestType").value = test.type || "";
+            document.getElementById("newTestPayRule").value = test.paymentRule || "stage";
             document.getElementById("newTestTime").value = test.settings.timePerQuestion;
             document.getElementById("newTestMaxWrong").value = test.settings.maxWrong;
             document.getElementById("newTestPassScore").value = test.settings.passScore;
@@ -7482,6 +7491,7 @@
             const maxWrong = parseInt(document.getElementById("newTestMaxWrong").value) || 3;
             let passScore = parseInt(document.getElementById("newTestPassScore").value);
             const type = document.getElementById("newTestType").value;
+            const paymentRule = document.getElementById("newTestPayRule").value || "stage";
 
             if (!name) { toast("Test nomini kiriting", "error"); return; }
             if (!newTestQuestions.length) { toast("Kamida 1 ta savol qo'shing", "error"); return; }
@@ -7518,7 +7528,7 @@
                     toast("Tahrirlanayotgan test topilmadi", "error");
                     return;
                 }
-                const payload = testToApiPayload({ name, type, settings, questions, studentIds: testsList[idx].studentIds || [] });
+                const payload = testToApiPayload({ name, type, settings, questions, studentIds: testsList[idx].studentIds || [], paymentRule });
                 const res = await fetch(`${API_URL}/quiz-tests/${editingTestId}/`, {
                     method: "PUT",
                     headers: { "Content-Type": "application/json" },
@@ -7533,7 +7543,7 @@
                 return;
             }
 
-            const payload = testToApiPayload({ name, type, settings, questions, studentIds: [] });
+            const payload = testToApiPayload({ name, type, settings, questions, studentIds: [], paymentRule });
             const res = await fetch(`${API_URL}/quiz-tests/`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
